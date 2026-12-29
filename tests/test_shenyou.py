@@ -271,7 +271,8 @@ class ContractTest(unittest.TestCase):
         content = payload["messages"][1]["content"]
         self.assertEqual(endpoint, "https://example.test/v1/chat/completions")
         self.assertEqual(headers["Authorization"], "Bearer fake-test-key")
-        self.assertEqual(json.loads(content[0]["text"])["state"], "WAIT_CONFIRM")
+        self.assertIn('"state": "WAIT_CONFIRM"', content[0]["text"])
+        self.assertIn("confirmed, declined, uncertain", content[0]["text"])
         self.assertTrue(content[1]["image_url"]["url"].startswith("data:image/png;base64,"))
         self.assertEqual(Judgment.parse(result, "medication").action, "record")
 
@@ -302,6 +303,7 @@ class ContractTest(unittest.TestCase):
             result = client.infer(Observation("check_in", NOW, "CHECK_IN", "我没事"))
         payload = transport.call_args.args[1]
         self.assertIsInstance(payload["messages"][1]["content"], str)
+        self.assertIn("responded, uncertain", payload["messages"][1]["content"])
         self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
         self.assertFalse(payload["stream"])
         self.assertEqual(result, reply)
@@ -327,6 +329,22 @@ class ContractTest(unittest.TestCase):
                 self.assertEqual(entries[-1]["detail"], expected)
                 self.assertNotIn("private", journal.events.read_text("utf-8"))
                 self.assertNotIn("fake-test-key", journal.events.read_text("utf-8"))
+
+    def test_map_retries_a_response_with_an_unrecognized_conclusion(self):
+        settings = Settings.load(ROOT / "config.example.json")
+        client = MiniCPM("fake-test-key", "https://example.test/v1", "MiniCPM-V-4.7-1B", settings)
+        responses = []
+        for conclusion in ("已回应", " Responded "):
+            payload = {"conclusion": conclusion, "confidence": 0.95, "action": "record", "utterance": "收到。"}
+            responses.append(json.dumps({"choices": [{"message": {"content": json.dumps(payload)}}]}).encode())
+        with TemporaryDirectory() as folder:
+            journal = Journal(Path(folder))
+            with patch("shenyou.model.https_post", side_effect=responses) as transport:
+                result = Decisions(client, settings, journal).assess(Observation("check_in", NOW, "CHECK_IN", "我没事"))
+            self.assertEqual(transport.call_count, 2)
+            self.assertEqual(result.conclusion, "responded")
+            self.assertTrue(records(journal.events)[1]["will_retry"])
+            self.assertNotIn("已回应", journal.events.read_text("utf-8"))
 
 
 if __name__ == "__main__":

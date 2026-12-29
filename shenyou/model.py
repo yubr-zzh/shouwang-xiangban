@@ -34,8 +34,17 @@ check_in：明确是本人在回应问询，用 responded / record，其余 unce
 chat、journey、postcard：用 generated / generate。话术简短，聊天表明 AI 身份，
 旅程问答以所给资料为基础，明信片是给家人的无敏感信息问候。
 不要编造人名、家庭状况或地理事实。只输出一个 JSON 对象，不加代码围栏。
-例如没有充分证据判断用药确认时，输出：
-{"conclusion":"uncertain","confidence":0.6,"action":"ask_again","utterance":"请再确认一次。"}"""
+conclusion 和 action 必须逐字复制本任务允许的英文值。中文说明只能放在 utterance。"""
+
+TASK_RULES = {
+    "medication": ('药盒须匹配登记特征，或本人明确口头确认，才用 confirmed / record。'
+                   '清楚拒绝用 declined / ask_again，证据不足用 uncertain / ask_again。'),
+    "check_in": ('清楚表示「我没事」「我很好」「我在」这样的本人回应，'
+                 '用 responded / record。证据不足用 uncertain / ask_again。'),
+    "chat": '使用 generated / generate，utterance 为简短陪聊回应。',
+    "journey": '使用 generated / generate，依据给定景点资料简短回答。',
+    "postcard": '使用 generated / generate，写一句可合成的家庭问候。',
+}
 
 
 class InvalidResponse(ValueError):
@@ -66,6 +75,10 @@ class Judgment:
         conclusion, confidence, action, utterance = (raw[key] for key in (
             "conclusion", "confidence", "action", "utterance"
         ))
+        if isinstance(conclusion, str):
+            conclusion = conclusion.strip().lower()
+        if isinstance(action, str):
+            action = action.strip().lower()
         if not isinstance(conclusion, str) or conclusion not in CONCLUSIONS[task]:
             raise InvalidResponse("invalid_conclusion")
         if type(confidence) not in (int, float) or not isfinite(confidence) or not 0 <= confidence <= 1:
@@ -120,6 +133,13 @@ class MiniCPM:
             "transcribed_text": observation.text,
             "context": observation.context,
         }, ensure_ascii=False)
+        allowed = ", ".join(sorted(CONCLUSIONS[observation.task]))
+        text = (
+            f"本轮任务规则：{TASK_RULES[observation.task]}\n"
+            f"conclusion 只填以下一个英文值：{allowed}。不得翻译、补词或输出说明。\n"
+            f"观察数据：{text}\n"
+            "只返回含 conclusion、confidence、action、utterance 四个字段的 JSON。"
+        )
         content = text
         if observation.frame:
             frame = observation.frame
@@ -204,6 +224,15 @@ class Decisions:
                 return None
             except (ValueError, TypeError) as error:
                 detail = str(error) if isinstance(error, InvalidResponse) else "invalid_payload"
+                retry = (
+                    isinstance(self.model, MiniCPM) and attempt < self.settings.model_attempts
+                    and detail in {"assistant_content_not_json", "missing_fields", "invalid_conclusion",
+                                   "invalid_confidence", "invalid_action", "invalid_utterance"}
+                )
+                self.journal.write(now, "model_error", task=task, attempt=attempt, error=detail,
+                                   will_retry=retry, **self.response_metadata())
+                if retry:
+                    continue
                 self.journal.write(now, "model_fallback", task=task, reason="invalid_response", detail=detail,
                                    **self.response_metadata())
                 return None

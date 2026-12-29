@@ -1,5 +1,6 @@
 import argparse
 from datetime import datetime
+from getpass import getpass
 import os
 from pathlib import Path
 import sys
@@ -27,7 +28,10 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path, default=ROOT / "assets/journeys/manifest.json")
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--real", action="store_true", help="使用 ModelBest MiniCPM API")
+    parser.add_argument("--prompt-key", action="store_true", help="从本机终端隐藏输入 MAP API Key")
     args = parser.parse_args()
+    if args.prompt_key and (args.command != "demo" or not args.real or not sys.stdin.isatty()):
+        parser.error("--prompt-key 需在交互终端中与 demo --real 一起使用")
     now = datetime.now().astimezone()
     path = args.data_dir or ROOT / "run" / "desktop"
     if args.command == "demo" and args.data_dir is None:
@@ -45,9 +49,9 @@ def main() -> int:
         tours = load_tours(args.manifest)
         model = MockModel()
         if args.real:
-            key = os.environ.get("MODELBEST_API_KEY")
+            key = getpass("粘贴 ModelBest API Key（不回显）: ").strip() if args.prompt_key else os.environ.get("MODELBEST_API_KEY")
             if not key:
-                parser.error("--real 需要环境变量 MODELBEST_API_KEY")
+                parser.error("--real 需要环境变量 MODELBEST_API_KEY 或 --prompt-key")
             model = MiniCPM(
                 key, os.environ.get("MODELBEST_BASE_URL", "https://api.modelbest.cn/v1"),
                 os.environ.get("MODELBEST_MODEL", "MiniCPM-V-4.7-1B"), settings,
