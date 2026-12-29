@@ -1,0 +1,43 @@
+{"time": "2026-12-29T09:00:00+08:00", "event": "transition", "previous": "IDLE", "state": "MEDICATION_REMIND", "reason": "scheduled_medication"}
+{"time": "2026-12-29T09:00:00+08:00", "event": "transition", "previous": "MEDICATION_REMIND", "state": "WAIT_CONFIRM", "reason": "reminder_issued"}
+{"time": "2026-12-29T09:00:00+08:00", "event": "observation", "task": "medication", "frame": true, "speech": false}
+{"time": "2026-12-29T09:00:00+08:00", "event": "model_request", "mode": "real", "model": "MiniCPM-V-4.7-35B-A3B", "attempt": 1, "request": {"task": "medication", "state": "WAIT_CONFIRM", "image_count": 1, "has_transcript": false, "has_context": true}, "api_started_at": "2026-12-29T14:09:46.414425+00:00"}
+{"time": "2026-12-29T09:00:00+08:00", "event": "model_response", "task": "medication", "mode": "real", "accepted": true, "api_received_at": "2026-12-29T14:09:47.273463+00:00", "completion_id": "chatcmpl-req_c6d77ef8f1554a609124062606429dcf", "response": {"conclusion": "confirmed", "confidence": 0.95, "utterance": "[已省略]"}, "policy_action": "record"}
+{"time": "2026-12-29T09:00:00+08:00", "event": "medication_confirmed"}
+{"time": "2026-12-29T09:00:00+08:00", "event": "transition", "previous": "WAIT_CONFIRM", "state": "IDLE", "reason": "model_confirmed"}
+{"time": "2026-12-29T11:00:00+08:00", "event": "transition", "previous": "IDLE", "state": "CHECK_IN", "reason": "inactivity_signal"}
+{"time": "2026-12-29T11:00:00+08:00", "event": "check_prompt", "attempt": 1}
+{"time": "2026-12-29T11:00:00+08:00", "event": "observation", "task": "check_in", "frame": false, "speech": true}
+{"time": "2026-12-29T11:00:00+08:00", "event": "model_request", "mode": "real", "model": "MiniCPM-V-4.7-35B-A3B", "attempt": 1, "request": {"task": "check_in", "state": "CHECK_IN", "image_count": 0, "has_transcript": true, "has_context": false}, "api_started_at": "2026-12-29T14:09:47.314412+00:00"}
+{"time": "2026-12-29T11:00:00+08:00", "event": "model_response", "task": "check_in", "mode": "real", "accepted": true, "api_received_at": "2026-12-29T14:09:48.053004+00:00", "completion_id": "chatcmpl-req_da51909125dc4b6f8df01129543cb4e6", "response": {"conclusion": "responded", "confidence": 0.95, "utterance": "[已省略]"}, "policy_action": "record"}
+{"time": "2026-12-29T11:00:00+08:00", "event": "check_resolved", "attempts": 1, "source": "model_response"}
+{"time": "2026-12-29T11:00:00+08:00", "event": "transition", "previous": "CHECK_IN", "state": "IDLE", "reason": "interaction_cancelled_escalation"}
+{"time": "2026-12-29T13:00:00+08:00", "event": "transition", "previous": "IDLE", "state": "CHECK_IN", "reason": "inactivity_signal"}
+{"time": "2026-12-29T13:00:00+08:00", "event": "check_prompt", "attempt": 1}
+{"time": "2026-12-29T13:00:30+08:00", "event": "check_prompt", "attempt": 2}
+{"time": "2026-12-29T13:01:00+08:00", "event": "check_prompt", "attempt": 3}
+{"time": "2026-12-29T13:01:30+08:00", "event": "transition", "previous": "CHECK_IN", "state": "ESCALATE", "reason": "check_attempts_exhausted"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "check_escalated", "attempts": 3}
+{"time": "2026-12-29T13:01:30+08:00", "event": "family_queued", "notification_id": "c4192347b1894b7fafeb69a4346fcaeb", "summary": {"kind": "check_no_response", "last_activity": "2026-12-29T11:00:00+08:00", "prompts": ["2026-12-29T13:00:00+08:00", "2026-12-29T13:00:30+08:00", "2026-12-29T13:01:00+08:00"]}}
+{"time": "2026-12-29T13:01:30+08:00", "event": "transition", "previous": "ESCALATE", "state": "IDLE", "reason": "notification_queued"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "family_sent", "notification_id": "c4192347b1894b7fafeb69a4346fcaeb"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "transition", "previous": "IDLE", "state": "JOURNEY", "reason": "destination_selected"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "journey_stop", "number": 1}
+{"time": "2026-12-29T13:01:30+08:00", "event": "journey_stop", "number": 1}
+{"time": "2026-12-29T13:01:30+08:00", "event": "observation", "task": "journey", "frame": false, "speech": true}
+{"time": "2026-12-29T13:01:30+08:00", "event": "model_request", "mode": "real", "model": "MiniCPM-V-4.7-35B-A3B", "attempt": 1, "request": {"task": "journey", "state": "JOURNEY", "image_count": 0, "has_transcript": true, "has_context": true}, "api_started_at": "2026-12-29T14:09:48.201333+00:00"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "model_response", "task": "journey", "mode": "real", "accepted": true, "api_received_at": "2026-12-29T14:09:49.247373+00:00", "completion_id": "chatcmpl-req_956167fef53947cc994b55855278133a", "response": {"conclusion": "generated", "confidence": 0.95, "utterance": "[已省略]"}, "policy_action": "generate"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "journey_stop", "number": 2}
+{"time": "2026-12-29T13:01:30+08:00", "event": "journey_stop", "number": 3}
+{"time": "2026-12-29T13:01:30+08:00", "event": "journey_stop", "number": 4}
+{"time": "2026-12-29T13:01:30+08:00", "event": "journey_stop", "number": 5}
+{"time": "2026-12-29T13:01:30+08:00", "event": "journey_stop", "number": 6}
+{"time": "2026-12-29T13:01:30+08:00", "event": "observation", "task": "postcard", "frame": false, "speech": false}
+{"time": "2026-12-29T13:01:30+08:00", "event": "model_request", "mode": "real", "model": "MiniCPM-V-4.7-35B-A3B", "attempt": 1, "request": {"task": "postcard", "state": "JOURNEY", "image_count": 0, "has_transcript": false, "has_context": true}, "api_started_at": "2026-12-29T14:09:49.337450+00:00"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "model_response", "task": "postcard", "mode": "real", "accepted": true, "api_received_at": "2026-12-29T14:09:50.421699+00:00", "completion_id": "chatcmpl-req_b122d590709b4a22a9e97a5b85b4dc8c", "response": {"conclusion": "generated", "confidence": 0.95, "utterance": "[已省略]"}, "policy_action": "generate"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "postcard_ready", "model_preview": true}
+{"time": "2026-12-29T13:01:30+08:00", "event": "transition", "previous": "JOURNEY", "state": "IDLE", "reason": "journey_finished"}
+{"time": "2026-12-29T13:01:30+08:00", "event": "family_queued", "notification_id": "9fa8f11b450c47efa74e0499262d85f4", "summary": {"kind": "postcard", "tour": "云游西湖"}}
+{"time": "2026-12-29T13:01:30+08:00", "event": "family_queued", "notification_id": "d3c743d65eaf410f96c73d5fdd896e9e", "summary": {"kind": "daily_summary", "date": "2026-12-29", "entries": [{"time": "09:00", "event": "已完成用药确认交互"}, {"time": "11:00", "event": "询问后已回应"}, {"time": "13:01", "event": "多次询问未收到回应"}]}}
+{"time": "2026-12-29T13:01:45+08:00", "event": "family_sent", "notification_id": "9fa8f11b450c47efa74e0499262d85f4"}
+{"time": "2026-12-29T13:01:45+08:00", "event": "family_sent", "notification_id": "d3c743d65eaf410f96c73d5fdd896e9e"}
