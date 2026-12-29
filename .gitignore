@@ -1,0 +1,10 @@
+/__pycache__/
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+/run/
+/config.local.json
+/*.pdf
+/*.mp4
+/assets/journeys/media/
