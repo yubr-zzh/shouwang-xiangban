@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 
+from . import PROJECT_TITLE
 from .agent import Agent
 from .config import Settings
 from .demo import run_demo
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="安坐家中，神游万里")
+    parser = argparse.ArgumentParser(description=f"{PROJECT_TITLE} · 长者守护与陪伴助手")
     parser.add_argument("command", choices=("demo", "desktop", "clear"))
     parser.add_argument("--config", type=Path, default=ROOT / "config.example.json")
     parser.add_argument("--manifest", type=Path, default=ROOT / "assets/journeys/manifest.json")

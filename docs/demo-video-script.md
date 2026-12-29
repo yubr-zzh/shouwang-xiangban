@@ -1,10 +1,10 @@
-# 模拟闭环视频脚本
+# 守望相伴 · 模拟闭环视频脚本
 
 成片目标 **2 分 45 秒**。主画面是终端与日志，字幕标注 Mock 或真实模型。电脑外设与松果 CAM 未实际参与这段模拟录制。
 
 | 时段 | 操作与画面 | 检查点 |
 | --- | --- | --- |
-| 0:00–0:18 | 展示仓库根目录、README 的运行命令。在空运行目录执行 `python -m shenyou demo --data-dir run/video-mock`。先录一遍，再按日志切分镜头。 | 开头字幕「电脑模拟，开发板待验证」。 |
+| 0:00–0:18 | 片头展示「守望相伴 · 长者守护与陪伴助手」。在空运行目录执行 `python -m shenyou demo --data-dir run/video-mock`。先录一遍，再按日志切分镜头。 | 开头字幕「电脑模拟，开发板待验证」。 |
 | 0:18–0:47 | 定格第一幕的提醒、模拟药盒抓帧和输出。并排打开事件文件。 | 按顺序突出 `WAIT_CONFIRM`、`observation`、`model_request`、`confirmed / record`、`medication_confirmed`。口播「记录确认交互」。 |
 | 0:47–1:12 | 定格第二幕的问询、模拟转写「我没事」及响应。 | `CHECK_IN` → `responded / record` → `check_resolved`。指向下一幕之前没有家庭告警入队。 |
 | 1:12–1:43 | 快剪三次问询和最后的通知。切换到模拟家庭收件箱。 | `check_prompt` 第 1、2、3 次，`ESCALATE`、`family_queued`、`family_sent`。展示最后活动时间与问询时间。 |

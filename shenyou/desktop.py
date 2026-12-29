@@ -7,6 +7,7 @@ from time import monotonic
 import tkinter as tk
 from tkinter import messagebox
 
+from . import PROJECT_TITLE
 from .agent import Agent, State
 from .journal import FileInbox
 from .mock import MockCamera, MockMicrophone, TerminalSpeaker
@@ -31,7 +32,7 @@ class WindowDisplay:
 
 def run_desktop(settings, journal, decisions, tours) -> None:
     root = tk.Tk()
-    root.title("安坐家中，神游万里")
+    root.title(PROJECT_TITLE)
     root.geometry("880x660")
     root.minsize(720, 500)
     root.configure(bg="#eef3ef")
