@@ -1,0 +1,18 @@
+{
+  "tours": [
+    {
+      "id": "west_lake",
+      "title": "云游西湖",
+      "aliases": ["西湖", "杭州"],
+      "music": null,
+      "stops": [
+        {"title": "湖滨", "narration": "我们先在湖边停一停，看一看开阔的水面。", "image": null},
+        {"title": "断桥", "narration": "走到断桥边，放慢脚步，想象桥下的水纹。", "image": null},
+        {"title": "白堤", "narration": "沿白堤慢慢走，两侧都是水景。", "image": null},
+        {"title": "曲院风荷", "narration": "这一站留一点时间，想象夏天的荷叶与微风。", "image": null},
+        {"title": "苏堤", "narration": "沿堤再往前，远处的山和湖面可以一同看见。", "image": null},
+        {"title": "雷峰塔", "narration": "最后到雷峰塔附近，带着湖面的印象结束今天的远行。", "image": null}
+      ]
+    }
+  ]
+}
