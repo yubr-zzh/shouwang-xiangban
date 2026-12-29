@@ -84,6 +84,12 @@ class Judgment:
             conclusion = conclusion.strip().lower()
         if not isinstance(conclusion, str) or conclusion not in CONCLUSIONS[task]:
             raise InvalidResponse("invalid_conclusion")
+        if isinstance(confidence, str):
+            text = confidence.strip()
+            if re.fullmatch(r"(?:0(?:\.\d+)?|1(?:\.0+)?)", text):
+                confidence = float(text)
+            elif re.fullmatch(r"\d{1,3}(?:\.\d+)?%", text):
+                confidence = float(text[:-1]) / 100
         if type(confidence) not in (int, float) or not isfinite(confidence) or not 0 <= confidence <= 1:
             raise InvalidResponse("invalid_confidence")
         if not isinstance(utterance, str) or len(utterance) > 300:
@@ -140,6 +146,7 @@ class MiniCPM:
             f"conclusion 只填以下一个英文值：{allowed}。不得翻译、补词或输出说明。\n"
             f"观察数据：{text}\n"
             "只返回含 conclusion、confidence、utterance 三个字段的 JSON。"
+            "confidence 必须是 0 到 1 之间的 JSON 数字（如 0.91），不可加引号、百分号或文字。"
         )
         content = text
         if observation.frame:

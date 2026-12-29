@@ -9,6 +9,9 @@ def run_demo(agent: Agent, now: datetime) -> bool:
     agent.remind(now)
     agent.devices.camera.frame = sample_box()
     agent.confirm(now, image=True)
+    if agent.state == State.WAIT_CONFIRM:
+        print("模型未通过单帧确认，模拟本人口头补充后再次确认。", flush=True)
+        agent.confirm(now, "我已确认，这是登记的药盒。", image=True)
     agent.devices.camera.frame = None
     medication_used_model = agent.state == State.IDLE
     if not medication_used_model:

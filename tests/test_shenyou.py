@@ -260,6 +260,17 @@ class AgentTest(unittest.TestCase):
 
 
 class ContractTest(unittest.TestCase):
+    def test_confidence_accepts_only_unambiguous_alternate_formats(self):
+        for given, expected in [("0.90", 0.9), ("90%", 0.9), ("100%", 1.0)]:
+            with self.subTest(value=given):
+                self.assertEqual(Judgment.parse({"conclusion": "responded", "utterance": "收到。",
+                                                 "confidence": given}, "check_in").confidence, expected)
+        for given in ["high", "90", 90, "110%", True]:
+            with self.subTest(value=given):
+                with self.assertRaisesRegex(ValueError, "invalid_confidence"):
+                    Judgment.parse({"conclusion": "responded", "utterance": "收到。",
+                                    "confidence": given}, "check_in")
+
     def test_app_maps_validated_judgment_to_policy_action(self):
         reply = {"confidence": 0.8, "utterance": "收到。"}
         self.assertEqual(Judgment.parse({**reply, "conclusion": "confirmed", "action": "ask_again"}, "medication").action,
