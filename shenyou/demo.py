@@ -4,13 +4,14 @@ from .agent import Agent, State
 from .mock import sample_box
 
 
-def run_demo(agent: Agent, now: datetime) -> None:
+def run_demo(agent: Agent, now: datetime) -> bool:
     print("\n=== 第一幕：用药提醒与登记盒确认 ===", flush=True)
     agent.remind(now)
     agent.devices.camera.frame = sample_box()
     agent.confirm(now, image=True)
     agent.devices.camera.frame = None
-    if agent.state == State.WAIT_CONFIRM:
+    medication_used_model = agent.state == State.IDLE
+    if not medication_used_model:
         now += timedelta(seconds=agent.settings.confirm_seconds)
         agent.tick(now, schedule=False)
     agent.devices.camera.score = 0.0
@@ -21,7 +22,8 @@ def run_demo(agent: Agent, now: datetime) -> None:
     agent.tick(now, schedule=False)
     agent.devices.microphone.replies.append("我没事")
     agent.listen(now)
-    if agent.state == State.CHECK_IN:
+    check_used_model = agent.state == State.IDLE
+    if not check_used_model:
         agent.resolve_check(now, "demo_manual_fallback")
 
     print("\n=== 第三幕：多次询问，无回应后通知 ===", flush=True)
@@ -46,3 +48,4 @@ def run_demo(agent: Agent, now: datetime) -> None:
     now += timedelta(seconds=agent.settings.family_retry_seconds)
     agent.tick(now, schedule=False)
     print(f"\n事件日志：{agent.journal.events.resolve()}\n模拟家庭收件箱：{agent.journal.inbox.resolve()}", flush=True)
+    return medication_used_model and check_used_model

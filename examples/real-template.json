@@ -1,0 +1,13 @@
+{
+  "kind": "template_only",
+  "verification_status": "未填写，未验证",
+  "run_date": null,
+  "mode": "real",
+  "configured_model_id": null,
+  "observation": null,
+  "sanitized_request": null,
+  "sanitized_response": null,
+  "state_transitions": [],
+  "events": [],
+  "retry_records": []
+}

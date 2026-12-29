@@ -7,7 +7,7 @@ from time import monotonic
 import tkinter as tk
 from tkinter import messagebox
 
-from .agent import Agent
+from .agent import Agent, State
 from .journal import FileInbox
 from .mock import MockCamera, MockMicrophone, TerminalSpeaker
 from .peripherals import DesktopSpeaker, LocalMicrophone, OpenCVCamera, WebhookFamily
@@ -229,7 +229,7 @@ def run_desktop(settings, journal, decisions, tours) -> None:
                             agent.listen(now)
                         else:
                             display.show("语音设备未配置，请在输入框输入。")
-                    elif name == "ok":
+                    elif name == "ok" and agent.state == State.CHECK_IN:
                         agent.resolve_check(now, "manual_button")
                         display.show("已收到回应。")
                     elif name == "remind":

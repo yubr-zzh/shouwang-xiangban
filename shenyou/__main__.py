@@ -7,12 +7,11 @@ import sys
 from .agent import Agent
 from .config import Settings
 from .demo import run_demo
-from .journal import Journal
+from .journal import FileInbox, Journal
 from .journey import load_tours
 from .mock import MockCamera, MockMicrophone, MockModel, TerminalDisplay, TerminalSpeaker
 from .model import Decisions, MiniCPM
 from .ports import Devices
-from .journal import FileInbox
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,8 +27,11 @@ def main() -> int:
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--real", action="store_true", help="使用 ModelBest MiniCPM API")
     args = parser.parse_args()
-    path = args.data_dir or ROOT / "run" / ("desktop" if args.command != "demo" else
-                                          "real-demo" if args.real else "mock-demo")
+    now = datetime.now().astimezone()
+    path = args.data_dir or ROOT / "run" / "desktop"
+    if args.command == "demo" and args.data_dir is None:
+        mode = "real" if args.real else "mock"
+        path = ROOT / "run" / f"{mode}-demo-{now:%Y%m%d-%H%M%S-%f}"
     journal = Journal(path, echo=args.command == "demo")
     if args.command == "clear":
         if args.data_dir is None:
@@ -54,8 +56,12 @@ def main() -> int:
             if args.real:
                 print("真实模式只向 MAP 发送合成测试图、脚本文字及任务上下文。")
             devices = Devices(MockCamera(), MockMicrophone(), TerminalDisplay(), TerminalSpeaker(), FileInbox(journal))
-            now = datetime.now().astimezone().replace(hour=9, minute=0, second=0, microsecond=0)
-            run_demo(Agent(settings, devices, journal, decisions, tours, now), now)
+            now = now.replace(hour=9, minute=0, second=0, microsecond=0)
+            validated = run_demo(Agent(settings, devices, journal, decisions, tours, now), now)
+            if not validated:
+                print("本轮未同时验证药盒确认和口头回应的模型闭环，日志包含降级或手动确认记录。",
+                      file=sys.stderr)
+                return 2
         else:
             from .desktop import run_desktop
 
