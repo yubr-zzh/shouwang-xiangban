@@ -11,7 +11,13 @@ def json_line(record: dict) -> str:
 
 def append_line(path: Path, record: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("ab") as file:
+    with path.open("a+b") as file:
+        if file.tell():
+            file.seek(-1, os.SEEK_END)
+            if file.read(1) != b"\n":
+                file.seek(0)
+                content = file.read()
+                file.truncate(content.rfind(b"\n") + 1)
         file.write((json_line(record) + "\n").encode())
         file.flush()
         os.fsync(file.fileno())
@@ -30,6 +36,7 @@ class Journal:
         self.root = root
         self.events = root / "events.jsonl"
         self.inbox = root / "family-inbox.jsonl"
+        self.postcards = root / "postcards"
         self.echo = echo
 
     def write(self, now: datetime, event: str, **fields) -> dict:
@@ -61,23 +68,36 @@ class Journal:
                     if datetime.fromisoformat(entry["time"]) >= cutoff:
                         file.write(json_line(entry) + "\n")
             temporary.replace(path)
+        preserved = {entry.get("postcard_file") for entry in records(self.inbox)}
+        for path in self.postcards.glob("*.wav"):
+            if path.name not in preserved:
+                path.unlink(missing_ok=True)
 
     def clear(self) -> None:
         for path in (self.events, self.inbox):
             path.unlink(missing_ok=True)
             path.with_suffix(".tmp").unlink(missing_ok=True)
+        for path in self.postcards.glob("*.wav"):
+            path.unlink(missing_ok=True)
 
 
 class FileInbox:
     def __init__(self, journal: Journal):
         self.path = journal.inbox
+        self.postcards = journal.postcards
 
     def send(self, event_id: str, summary: dict, audio: bytes | None = None) -> None:
         if any(entry["notification_id"] == event_id for entry in records(self.path)):
             return
+        filename = None
+        if audio and summary["kind"] == "postcard":
+            self.postcards.mkdir(parents=True, exist_ok=True)
+            filename = f"{event_id}.wav"
+            (self.postcards / filename).write_bytes(audio)
         append_line(self.path, {
             "time": datetime.now().astimezone().isoformat(),
             "notification_id": event_id,
             "summary": summary,
-            "audio_simulated": summary["kind"] == "postcard",
+            "postcard_file": filename,
+            "audio_unavailable": summary["kind"] == "postcard" and filename is None,
         })

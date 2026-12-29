@@ -30,6 +30,7 @@ class Settings:
     journey_slow_seconds: float
     speech_rate: int
     slow_speech_rate: int
+    speech_timeout_seconds: float
     registered_box: str
 
     @classmethod

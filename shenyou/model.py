@@ -3,6 +3,7 @@ import base64
 from datetime import datetime
 import json
 from math import isfinite
+from threading import Event
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -133,6 +134,7 @@ class Decisions:
         self.model = model
         self.settings = settings
         self.journal = journal
+        self.permission: Event | None = None
 
     def assess(self, observation: Observation) -> Judgment | None:
         now = observation.now
@@ -143,6 +145,8 @@ class Decisions:
             "has_transcript": bool(observation.text), "has_context": bool(observation.context),
         }
         for attempt in range(1, self.settings.model_attempts + 1):
+            if self.permission is not None and not self.permission.is_set():
+                return None
             self.journal.write(
                 now, "model_request", mode=self.model.mode, model=self.model.name,
                 attempt=attempt, request=request,

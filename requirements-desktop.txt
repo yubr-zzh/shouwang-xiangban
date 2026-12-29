@@ -1,0 +1,7 @@
+# 按需安装；无外设演示不需要这些依赖。
+opencv-python>=4.8
+sounddevice>=0.4
+vosk>=0.3.45
+Pillow>=10
+pyttsx3>=2.90
+pygame>=2.5

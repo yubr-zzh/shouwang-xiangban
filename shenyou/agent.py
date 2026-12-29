@@ -37,6 +37,7 @@ class Agent:
         self.state = State.IDLE
         self.paused = False
         self.last_activity = now
+        self.next_check_after = now
         self.motion_available = False
         self.deadline: datetime | None = None
         self.check_times: list[str] = []
@@ -77,6 +78,7 @@ class Agent:
     def resume(self, now: datetime) -> None:
         self.paused = False
         self.last_activity = now
+        self.next_check_after = now
         self.motion_available = False
         self.journal.write(now, "capture_resumed")
         self.devices.display.show("已恢复")
@@ -144,11 +146,11 @@ class Agent:
                         "kind": "check_no_response", "last_activity": self.last_activity.isoformat(),
                         "prompts": list(self.check_times),
                     })
-                    self.last_activity = now
+                    self.next_check_after = now + timedelta(seconds=self.settings.inactive_seconds)
                     self.transition(now, State.IDLE, "notification_queued")
             elif self.state == State.JOURNEY:
                 self.next_stop(now)
-        if self.state == State.IDLE and self.motion_available:
+        if self.state == State.IDLE and self.motion_available and now >= self.next_check_after:
             inactive = (now - self.last_activity).total_seconds()
             if inactive >= self.settings.inactive_seconds:
                 self.start_check(now)

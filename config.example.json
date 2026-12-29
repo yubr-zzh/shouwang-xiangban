@@ -22,5 +22,6 @@
   "journey_slow_seconds": 28,
   "speech_rate": 135,
   "slow_speech_rate": 105,
+  "speech_timeout_seconds": 30,
   "registered_box": "模拟登记药盒：蓝色盒身、居中竖向黄色条纹"
 }
