@@ -37,7 +37,7 @@ Camera / Microphone → 观察与事件 → Agent 状态机
                       持久通知队列 → 家庭收件箱 / HTTPS Webhook
 ```
 
-摄像头抽样在本地计算灰度帧差。药盒确认才提取一张完整事件帧，平时只更新活动时间。桌面麦克风按下「说话」才开启，转写使用本机 Vosk。模型在关键交互返回 `{conclusion, confidence, action, utterance}`，状态机校验结果、置信度和当前任务。给家人的通知由状态机的计时器和用户发送操作控制。模型的 `notify_family` 建议没有直接发信权限。
+摄像头抽样在本地计算灰度帧差。药盒确认才提取一张完整事件帧，平时只更新活动时间。桌面麦克风按下「说话」才开启，转写使用本机 Vosk。模型在关键交互返回 `{conclusion, confidence, utterance}`，应用校验结论、置信度和当前任务，再按固定策略决定并记录 `policy_action`。给家人的通知由状态机的计时器和用户发送操作控制。
 
 松果 CAM 可用板端实现替换 `shenyou/ports.py` 内五个接口，沿用状态机和通知策略。板端 CPM Harness 的实际适配、时延及稳定性需要松果 CAM 真机验证。
 

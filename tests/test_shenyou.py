@@ -114,7 +114,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual([e["state"] for e in self.events("transition")],
                          ["MEDICATION_REMIND", "WAIT_CONFIRM", "IDLE"])
         self.assertEqual(self.events("model_request")[0]["request"]["image_count"], 1)
-        self.assertEqual(self.events("model_response")[0]["response"]["action"], "record")
+        self.assertEqual(self.events("model_response")[0]["policy_action"], "record")
         self.assertEqual(self.camera.captures, 1)
 
     def test_medication_rejects_mismatch_and_only_alerts_after_timeout(self):
@@ -260,6 +260,15 @@ class AgentTest(unittest.TestCase):
 
 
 class ContractTest(unittest.TestCase):
+    def test_app_maps_validated_judgment_to_policy_action(self):
+        reply = {"confidence": 0.8, "utterance": "收到。"}
+        self.assertEqual(Judgment.parse({**reply, "conclusion": "confirmed", "action": "ask_again"}, "medication").action,
+                         "record")
+        self.assertEqual(Judgment.parse({**reply, "conclusion": "responded", "action": "generate"}, "check_in").action,
+                         "record")
+        self.assertEqual(Judgment.parse({**reply, "conclusion": "uncertain", "action": "notify_family"}, "check_in").action,
+                         "ask_again")
+
     def test_map_wire_format_and_json_response(self):
         client = MiniCPM("fake-test-key", "https://example.test/v1", "test-model",
                          Settings.load(ROOT / "config.example.json"))
