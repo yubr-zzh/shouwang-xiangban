@@ -292,6 +292,42 @@ class ContractTest(unittest.TestCase):
             decisions.assess(Observation("check_in", NOW, "CHECK_IN", "我没事"))
             self.assertEqual(sum(e["event"] == "model_request" for e in records(journal.events)), 1)
 
+    def test_map_text_request_parses_fenced_json_after_think_block(self):
+        settings = Settings.load(ROOT / "config.example.json")
+        client = MiniCPM("fake-test-key", "https://example.test/v1", "MiniCPM-V-4.7-1B", settings)
+        reply = {"conclusion": "responded", "confidence": 0.95, "action": "record", "utterance": "收到。"}
+        answer = "<think>非公开内容</think>\n```json\n" + json.dumps(reply) + "\n```"
+        envelope = {"id": "chatcmpl-test123", "choices": [{"message": {"content": answer}}]}
+        with patch("shenyou.model.https_post", return_value=json.dumps(envelope).encode()) as transport:
+            result = client.infer(Observation("check_in", NOW, "CHECK_IN", "我没事"))
+        payload = transport.call_args.args[1]
+        self.assertIsInstance(payload["messages"][1]["content"], str)
+        self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertFalse(payload["stream"])
+        self.assertEqual(result, reply)
+        self.assertEqual(client.completion_id, "chatcmpl-test123")
+
+    def test_map_invalid_response_diagnostics_do_not_log_body(self):
+        settings = Settings.load(ROOT / "config.example.json")
+        cases = [
+            (b"private non-JSON body", "non_json_http_body"),
+            (b'{"choices":[{"message":{"content":null}}]}', "empty_assistant_content"),
+            (b'{"choices":[{"message":{"content":"private assistant text"}}]}', "assistant_content_not_json"),
+        ]
+        for body, expected in cases:
+            with self.subTest(detail=expected), TemporaryDirectory() as folder:
+                journal = Journal(Path(folder))
+                client = MiniCPM("fake-test-key", "https://example.test/v1", "MiniCPM-V-4.7-1B", settings)
+                with patch("shenyou.model.https_post", return_value=body):
+                    result = Decisions(client, settings, journal).assess(Observation("check_in", NOW, "CHECK_IN", "我没事"))
+                self.assertIsNone(result)
+                entries = records(journal.events)
+                self.assertIn("api_started_at", entries[0])
+                self.assertIn("api_received_at", entries[-1])
+                self.assertEqual(entries[-1]["detail"], expected)
+                self.assertNotIn("private", journal.events.read_text("utf-8"))
+                self.assertNotIn("fake-test-key", journal.events.read_text("utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 import base64
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 from math import isfinite
+import re
 from threading import Event
 from typing import Protocol
 from urllib.error import HTTPError, URLError
@@ -32,7 +33,13 @@ medication：明确口头确认或画面清晰匹配登记盒，且没有否定�
 check_in：明确是本人在回应问询，用 responded / record，其余 uncertain / ask_again。
 chat、journey、postcard：用 generated / generate。话术简短，聊天表明 AI 身份，
 旅程问答以所给资料为基础，明信片是给家人的无敏感信息问候。
-不要编造人名、家庭状况或地理事实。"""
+不要编造人名、家庭状况或地理事实。只输出一个 JSON 对象，不加代码围栏。
+例如没有充分证据判断用药确认时，输出：
+{"conclusion":"uncertain","confidence":0.6,"action":"ask_again","utterance":"请再确认一次。"}"""
+
+
+class InvalidResponse(ValueError):
+    """仅使用固定分类，避免错误日志写入响应原文。"""
 
 
 @dataclass(frozen=True)
@@ -55,18 +62,18 @@ class Judgment:
     @classmethod
     def parse(cls, raw: object, task: str) -> "Judgment":
         if not isinstance(raw, dict) or not {"conclusion", "confidence", "action", "utterance"} <= raw.keys():
-            raise ValueError("字段缺失")
+            raise InvalidResponse("missing_fields")
         conclusion, confidence, action, utterance = (raw[key] for key in (
             "conclusion", "confidence", "action", "utterance"
         ))
         if not isinstance(conclusion, str) or conclusion not in CONCLUSIONS[task]:
-            raise ValueError("结论无效")
+            raise InvalidResponse("invalid_conclusion")
         if type(confidence) not in (int, float) or not isfinite(confidence) or not 0 <= confidence <= 1:
-            raise ValueError("置信度无效")
+            raise InvalidResponse("invalid_confidence")
         if not isinstance(action, str) or action not in ACTIONS:
-            raise ValueError("动作无效")
+            raise InvalidResponse("invalid_action")
         if not isinstance(utterance, str) or len(utterance) > 300:
-            raise ValueError("话术无效")
+            raise InvalidResponse("invalid_utterance")
         return cls(conclusion, float(confidence), action, utterance)
 
 
@@ -102,31 +109,63 @@ class MiniCPM:
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.name = model
         self.settings = settings
+        self.completion_id: str | None = None
 
     def infer(self, observation: Observation) -> object:
-        content = [{"type": "text", "text": json.dumps({
+        self.completion_id = None
+        text = json.dumps({
             "task": observation.task,
             "time": observation.now.isoformat(),
             "state": observation.state,
             "transcribed_text": observation.text,
             "context": observation.context,
-        }, ensure_ascii=False)}]
+        }, ensure_ascii=False)
+        content = text
         if observation.frame:
             frame = observation.frame
             encoded = base64.b64encode(frame.data).decode("ascii")
-            content.append({"type": "image_url", "image_url": {"url": f"data:{frame.mime};base64,{encoded}"}})
-        response = json.loads(https_post(self.url, {
+            content = [
+                {"type": "text", "text": text},
+                {"type": "image_url", "image_url": {"url": f"data:{frame.mime};base64,{encoded}"}},
+            ]
+        payload = {
             "model": self.name,
             "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": content}],
             "max_tokens": self.settings.model_max_tokens,
-        }, self.settings.model_timeout_seconds, {"Authorization": f"Bearer {self.key}"}))
+            "stream": False,
+        }
+        if self.name in {"MiniCPM-V-4.7-1B", "MiniCPM-V-4.7-35B-A3B"}:
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+        body = https_post(self.url, payload, self.settings.model_timeout_seconds,
+                          {"Authorization": f"Bearer {self.key}"})
         try:
-            message = response["choices"][0]["message"]["content"].strip()
-        except (KeyError, IndexError, TypeError, AttributeError) as error:
-            raise ValueError("响应格式有误") from error
-        if message.startswith("```") and message.endswith("```"):
-            message = message.split("\n", 1)[-1][:-3].strip()
-        return json.loads(message)
+            response = json.loads(body)
+        except (UnicodeError, ValueError) as error:
+            raise InvalidResponse("non_json_http_body") from error
+        if not isinstance(response, dict):
+            raise InvalidResponse("unexpected_http_envelope")
+        identifier = response.get("id")
+        if isinstance(identifier, str) and re.fullmatch(r"(?:chatcmpl[-_]|req_)[a-zA-Z0-9_-]{1,100}", identifier):
+            self.completion_id = identifier
+        if response.get("error"):
+            raise InvalidResponse("provider_error_envelope")
+        try:
+            choice = response["choices"][0]
+            message = choice["message"]["content"]
+        except (KeyError, IndexError, TypeError) as error:
+            raise InvalidResponse("missing_assistant_content") from error
+        if not isinstance(message, str) or not message.strip():
+            raise InvalidResponse("empty_assistant_content")
+        if choice.get("finish_reason") == "length":
+            raise InvalidResponse("truncated_assistant_content")
+        message = re.sub(r"^\s*<think>.*?</think>\s*", "", message, count=1, flags=re.DOTALL).strip()
+        fence = re.fullmatch(r"```(?:json)?\s*(.+?)\s*```", message, flags=re.DOTALL | re.IGNORECASE)
+        if fence:
+            message = fence.group(1)
+        try:
+            return json.loads(message)
+        except ValueError as error:
+            raise InvalidResponse("assistant_content_not_json") from error
 
 
 class Decisions:
@@ -147,9 +186,10 @@ class Decisions:
         for attempt in range(1, self.settings.model_attempts + 1):
             if self.permission is not None and not self.permission.is_set():
                 return None
+            api_clock = {"api_started_at": datetime.now(timezone.utc).isoformat()} if self.model.mode == "real" else {}
             self.journal.write(
                 now, "model_request", mode=self.model.mode, model=self.model.name,
-                attempt=attempt, request=request,
+                attempt=attempt, request=request, **api_clock,
             )
             try:
                 result = Judgment.parse(self.model.infer(observation), task)
@@ -162,12 +202,15 @@ class Decisions:
                     continue
                 self.journal.write(now, "model_fallback", task=task, reason="unavailable")
                 return None
-            except (ValueError, TypeError):
-                self.journal.write(now, "model_fallback", task=task, reason="invalid_response")
+            except (ValueError, TypeError) as error:
+                detail = str(error) if isinstance(error, InvalidResponse) else "invalid_payload"
+                self.journal.write(now, "model_fallback", task=task, reason="invalid_response", detail=detail,
+                                   **self.response_metadata())
                 return None
             accepted = result.confidence >= self.settings.minimum_confidence
             self.journal.write(
                 now, "model_response", task=task, mode=self.model.mode, accepted=accepted,
+                **self.response_metadata(),
                 response={"conclusion": result.conclusion, "confidence": result.confidence,
                           "action": result.action, "utterance": "[已省略]" if result.utterance else ""},
             )
@@ -176,3 +219,8 @@ class Decisions:
                 return None
             return result
         return None
+
+    def response_metadata(self) -> dict:
+        if not isinstance(self.model, MiniCPM):
+            return {}
+        return {"api_received_at": datetime.now(timezone.utc).isoformat(), "completion_id": self.model.completion_id}
